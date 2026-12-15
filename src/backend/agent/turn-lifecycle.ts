@@ -2081,6 +2081,8 @@ export class TurnLifecycle {
       return;
     }
     const params = notification.params;
+    const startedTurnId = notification.method === "turn/started" ? getString(getRecord(params, "turn"), "id") : null;
+    if (startedTurnId && (this.#completingTurns.has(startedTurnId) || this.#endedTurns.has(startedTurnId))) return;
     const { threadId, agentId } = this.#noteEvent(params);
 
     if (
@@ -2106,16 +2108,13 @@ export class TurnLifecycle {
         return;
       }
       case "turn/started": {
-        if (threadId && !agentId && source.provider === "codex") {
-          const childTurnId = getString(getRecord(params, "turn"), "id");
-          if (childTurnId) this.#codexChildTurns.set(threadId, { turnId: childTurnId, client: source });
+        const turnId = startedTurnId;
+        if (!threadId || !turnId) return;
+        if (!agentId) {
+          if (source.provider === "codex") this.#codexChildTurns.set(threadId, { turnId, client: source });
           return;
         }
-        if (!threadId || !agentId) return;
         this.#promptSuggestions.withdraw(threadId);
-        const turn = getRecord(params, "turn");
-        const turnId = getString(turn, "id");
-        if (!turnId) return;
         if (this.#compaction.claimTurn(agentId, threadId, turnId)) return;
         this.#compaction.beginTurn(threadId);
         const unprompted = isRecord(params) && params.unprompted === true;
