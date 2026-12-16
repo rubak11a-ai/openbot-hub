@@ -177,6 +177,7 @@ import {
   type HostSharedInstructions,
   isContextResetMarker,
   isCustomProviderHarness,
+  isQueuedAgentReply,
   type MacPermissionId,
   type MediaApprovalCreditsSetting,
   type MediaApprovalOffer,
@@ -1992,6 +1993,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         const agent = this.#store.get(agentId);
         return (
           agent !== undefined &&
+          !agent.pendingRuntime &&
           (agent.busyMessageMode ?? this.#busyMessageMode()) === "steer" &&
           agentSteersTurns({ provider: providerForAgent(agent), model: agent.model }, this.#endpoints.available())
         );
@@ -8734,6 +8736,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       return yield* notSteered("routine-run");
     }
     if (!steers) return yield* notSteered("recipient-queues");
+    if (!answersQuestion && this.#store.get(agent.id)?.pendingRuntime) return yield* notSteered("provider-change");
     if (explain && !answersQuestion && this.#servesAgentRequest(agent.id, steerTurnId, task?.taskId ?? null)) {
       yield* this.#markSteerFallback(agent.id, deliveryId, "steer-failed");
       return yield* notSteered("recipient-queues");
@@ -8851,7 +8854,9 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         this.#noticeWaitsForQuietTurn(recipientAgentId, snapshot.activeTurnId, taskId, deliveryId))
     )
       return Effect.succeed(null);
-    return this.#steerWhenBusy(agent, task, snapshot, deliveryId, false, wait);
+    const delivery = this.#mailbox.getDelivery(deliveryId)?.delivery;
+    const answer = delivery !== undefined && isQueuedAgentReply(delivery);
+    return this.#steerWhenBusy(agent, task, snapshot, deliveryId, false, wait, Effect.void, answer);
   }
 
   #turnDeliveries(agentId: string, turnId: string, taskId: string | null) {
