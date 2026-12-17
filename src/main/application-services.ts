@@ -40,6 +40,7 @@ import {
   DEFAULT_DYNAMIC_ISLAND_PREFERENCE,
   decodeChannel,
   defaultVoiceSettings,
+  ELEVENLABS_VOICE_MODEL_ID,
   IPC_ENDPOINTS,
   isAvatarColor,
   isGroqVoiceModelId,
@@ -50,6 +51,7 @@ import {
   latestTurnAnswer,
   type SidebarPin,
   sidebarPinKey,
+  type VoiceModelId,
 } from "@openbot/contracts/ipc";
 import { decodeRecord, requiredString } from "@openbot/contracts/ipc-decoding";
 import type { LiveActivityRelayPush } from "@openbot/contracts/live-activity-relay";
@@ -647,6 +649,13 @@ import { WorkflowFoldersService } from "./workflow-folders-service";
 import { sizeWorkflowPicture } from "./workflow-picture-size";
 
 const logger = createOpenBotLogger("application-services");
+
+function videoTranscriptionErrorKey(modelId: VoiceModelId, runsAsServer: boolean) {
+  if (modelId === ELEVENLABS_VOICE_MODEL_ID)
+    return runsAsServer ? "error.voice.videoModelLiveOnlyServer" : "error.voice.videoModelLiveOnly";
+  return runsAsServer ? "error.voice.videoModelMissingServer" : "error.voice.videoModelMissing";
+}
+
 const SETUP_FILE = "openbot-setup-v2.json";
 const SHARED_COMPUTER_USE_HIGHLIGHT_ID = "shared";
 const ANALYTICS_PREFERENCE_FILE = "openbot-analytics-preference-v1.json";
@@ -2784,9 +2793,10 @@ export async function createApplicationServices({
                   new VoiceOperationError({
                     cause: new Error(
                       sourceText(
-                        hostedServer || serverModeEnvironment || localServerChild
-                          ? "error.voice.videoModelMissingServer"
-                          : "error.voice.videoModelMissing",
+                        videoTranscriptionErrorKey(
+                          status.modelId,
+                          Boolean(hostedServer || serverModeEnvironment || localServerChild),
+                        ),
                       ),
                     ),
                   }),
