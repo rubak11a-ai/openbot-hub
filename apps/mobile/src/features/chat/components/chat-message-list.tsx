@@ -2445,7 +2445,7 @@ export const ChatMessageList = memo(function ChatMessageList({
           : silentLabel
             ? silentLabel
             : thinkingDetail
-              ? thinkingDetail
+              ? sourceText(thinkingDetail)
               : activity?.phase === "responding"
                 ? t("mobile.chat.activity.responding")
                 : activity?.detail
