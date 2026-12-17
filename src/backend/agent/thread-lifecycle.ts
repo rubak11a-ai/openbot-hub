@@ -17,6 +17,7 @@ import {
   EMPTY_HOST_SHARED_INSTRUCTIONS,
   GITHUB_CONNECTOR_MCP_SERVER_ID,
   type HostSharedInstructions,
+  isKeyOnlyProvider,
   type McpServerConfig,
   type ResponseStyle,
   workspaceAccessEnforced,
@@ -1481,7 +1482,9 @@ export class ThreadLifecycle {
           savedLogins: options.passwordVault,
           ...(options.instructionsFileInTurns ? { instructionsFile: options.instructionsFile } : {}),
           ...(options.agentContextInTurns ? { agentContext: agentContext.join("\n") } : {}),
-          ...(options.responseStyle === "natural" && client.provider === "claude" ? { turnStyleReminder: true } : {}),
+          ...(options.responseStyle === "natural" && takesStyleReminder(client.provider)
+            ? { turnStyleReminder: true }
+            : {}),
         }
       : { developerInstructions: instructions };
   }
@@ -1996,6 +1999,10 @@ export class ThreadOperationFailed extends Schema.TaggedError<ThreadOperationFai
 }) {}
 
 const { io: threadIo, sync: threadStep, rewrap: toThreadOperationFailed } = causeHelpers(ThreadOperationFailed);
+
+function takesStyleReminder(provider: AgentProvider): boolean {
+  return provider === "claude" || provider === "pi" || isKeyOnlyProvider(provider);
+}
 
 function decodeToolApprovals(value: unknown): CodexToolApprovals | null {
   if (!Array.isArray(value)) return null;
