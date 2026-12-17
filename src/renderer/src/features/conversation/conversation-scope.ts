@@ -1105,13 +1105,14 @@ export function createConversationViewScope(props: ConversationProps) {
   });
   const readingPlace = createReadingPlaceStore({
     identity: () => `${props.server?.id ?? "local"}:${conversationOwnerId(props) ?? ""}`,
-    loaded: () => props.loaded,
+    loaded: () => props.loaded && props.showsKeptPage !== true,
     covered: sideThreadOpen,
     messageFocusPending: () => {
       const request = props.messageFocusRequest;
       return request !== null && request.agentId === props.agent?.id && !handledMessageFocusRequests.has(request);
     },
     unreadBoundaryMessageId,
+    newestMessageId: () => props.messages.findLast((message) => !message.id.startsWith("thinking:"))?.id ?? null,
     scrollElement: () => scrollElement,
     timelineMessages,
     timelineIndexById,
@@ -2943,6 +2944,7 @@ export function createConversationViewScope(props: ConversationProps) {
     const moved = element.scrollTop - lastScrollTop;
     lastScrollTop = element.scrollTop;
     lastMaxScrollTop = element.scrollHeight - element.clientHeight;
+    if (readerDragging) readingPlace.readerMoved();
     const intent = readerIntent && performance.now() - readerIntent.at < READER_INPUT_WINDOW_MS ? readerIntent : null;
     if (moved < 0 && (readerDragging || intent?.up === true || readerScrolledUpInFrame(element))) leaveLatest();
     else if (moved > 0 && (readerDragging || intent?.up === false || readerReachedEndInFrame(element))) {
@@ -2956,6 +2958,7 @@ export function createConversationViewScope(props: ConversationProps) {
   };
   function noteReaderIntent(up: boolean) {
     readerIntent = { up, at: performance.now() };
+    readingPlace.readerMoved();
     stopChatGlides();
   }
   function readerWheel(event: WheelEvent) {
