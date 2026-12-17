@@ -1858,7 +1858,6 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   const [leaveRequest, setLeaveRequest] = createSignal<{
     hostId: string;
     trigger: HTMLElement | null;
-    removeOwned?: boolean;
   } | null>(null);
   const leaveServer = createMemo(() => servers().find((item) => item.id === leaveRequest()?.hostId) ?? null);
   createEffect(
@@ -1869,7 +1868,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   );
   async function leaveHost(): Promise<void> {
     const request = leaveRequest();
-    if (request) await departHost(request.hostId, request.removeOwned === true);
+    if (request) await departHost(request.hostId, false);
   }
   async function departHost(hostId: string, removeOwned: boolean): Promise<void> {
     const host = workspace.state.hosts.find((item) => item.hostId === hostId);
@@ -2428,9 +2427,6 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     onSetMuted: setMuted,
     onOpenNotificationSettings: (serverId) => openNotificationSettings(serverId),
     onLeave: (hostId, trigger) => setLeaveRequest({ hostId, trigger }),
-    onRemove: (hostId, trigger) => setLeaveRequest({ hostId, trigger, removeOwned: true }),
-    canRemove: (serverId) =>
-      Boolean(workspace.runtime.removeOwnedHost) && hostedServers.loaded() && !hostedServers.isHosted(serverId),
     onDelete: deleteHostedServer,
     canDelete: hostedServers.isHosted,
     onRestart: (hostId, trigger) => setRestartRequest({ hostId, trigger }),
@@ -4530,7 +4526,6 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                   </Show>
                   <LeaveServerDialog
                     server={leaveServer()}
-                    removeOwned={leaveRequest()?.removeOwned ?? false}
                     onClose={() => setLeaveRequest(null)}
                     onLeave={leaveHost}
                     restoreFocusTarget={leaveRequest()?.trigger}
