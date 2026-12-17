@@ -414,6 +414,11 @@ export interface ChatWindowTarget {
   agentId: string;
 }
 
+export interface WindowFrameState {
+  buttons: boolean;
+  maximized: boolean;
+}
+
 export interface EmailWindowTarget {
   serverId: string;
 }
