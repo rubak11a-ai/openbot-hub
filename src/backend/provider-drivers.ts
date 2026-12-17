@@ -644,6 +644,7 @@ interface ProviderModelCatalog {
   readonly partialListAtStart?: true;
   readonly relistAfterStart?: true;
   readonly relistWhileRunning?: true;
+  readonly relistWhileStopped?: true;
   modelName?(id: string): string | null;
   modelFields?(
     model: ModelListResponse["data"][number],
@@ -886,6 +887,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
       source: readCodexModelSource,
       keyModels: readCodexApiModels,
       relistWhileRunning: true,
+      relistWhileStopped: true,
     },
     resolveCli: resolveCodexCli,
     createClient: (cli, requestTimeoutMs, context) => {
