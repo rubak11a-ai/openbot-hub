@@ -16,12 +16,14 @@ import {
 import { ATTACHMENT_LIMITS, INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   type DownloadAttachmentsInput,
+  decodeSpreadsheetCellValue,
   decodeWorkspaceDirectory,
   type FileAction,
   type ImportAttachmentsInput,
   LOCAL_SERVER_ID,
   type OpenAttachmentInput,
   type OpenStoredFileInput,
+  type SpreadsheetFileTarget,
 } from "@openbot/contracts/ipc";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import {
@@ -32,6 +34,10 @@ import {
   TEAM_SVG_ATTACHMENTS_CAPABILITY,
   TEAM_ZIP_ATTACHMENTS_CAPABILITY,
 } from "@openbot/contracts/team-protocol/current";
+import {
+  SPREADSHEET_CELLS_CAPABILITY,
+  SPREADSHEET_CELLS_ROUTES,
+} from "@openbot/contracts/team-protocol/spreadsheet-cells-v1";
 import {
   WORKSPACE_DIRECTORY_CAPABILITY,
   WORKSPACE_DIRECTORY_ROUTES,
@@ -52,12 +58,14 @@ import { AttachmentDownloadStopped } from "../remote-attachment-cache";
 import { decodeVoid } from "../remote-host-decoding";
 import type { RemoteServerManager } from "../remote-server-manager";
 import { remoteCall, remoteDecode } from "../remote-service-effects";
+import { editSpreadsheetCell, readSpreadsheetCell } from "../spreadsheet-cell-editor";
 import {
   agentRequest,
   parseAttachmentData,
   parseAttachmentId,
   parseChooseAttachments,
   parseDownloadAttachments,
+  parseEditSpreadsheetCell,
   parseFilePreviewPageUrl,
   parseImportAttachments,
   parseOpenAttachment,
@@ -66,6 +74,7 @@ import {
   parsePreviewPageHtml,
   parsePreviewSharedFile,
   parsePreviewWorkspaceFile,
+  parseSpreadsheetCell,
 } from "./agent-inputs";
 import { type IpcGroupHandlers, payloadHandler } from "./define-ipc-group";
 import { routeToServer } from "./route-to-server";
@@ -106,6 +115,27 @@ export function attachmentIpcHandlers({
   getMainWindow,
   translate,
 }: AttachmentIpcDependencies): Pick<IpcGroupHandlers, "agentAttachments" | "attachmentImports"> {
+  async function spreadsheetFilePath(file: SpreadsheetFileTarget): Promise<string> {
+    const resolved =
+      file.kind === "shared"
+        ? await runCauseEffect(service.resolveSharedFile(file.path))
+        : await runCauseEffect(
+            service
+              .resolveLocalWorkspaceFile(file.agentId, file.path)
+              .pipe(
+                Effect.flatMap((shown) =>
+                  service.resolveLocalWorkspaceFile(file.agentId, shown.path, { exactPath: true }),
+                ),
+              ),
+          );
+    return resolved.path;
+  }
+
+  function requireSpreadsheetCells(serverId: string): void {
+    if (!remoteServers.supportsCapability(serverId, SPREADSHEET_CELLS_CAPABILITY))
+      throw new Error(sourceText("error.team.spreadsheetCellsUnsupported"));
+  }
+
   async function deliverLocalFile(
     path: string,
     name: string,
@@ -324,6 +354,38 @@ export function attachmentIpcHandlers({
             ),
           );
           return filePreviewFromBytes(downloaded.name, downloaded.bytes, generation);
+        },
+      }),
+      readSpreadsheetCell: scopedHandler(parseSpreadsheetCell, {
+        local: async (parsed) =>
+          readSpreadsheetCell(await spreadsheetFilePath(parsed.file), parsed.sheet, parsed.row, parsed.column),
+        remote: (parsed, serverId) => {
+          requireSpreadsheetCells(serverId);
+          return runCauseEffect(
+            remoteServers.request(serverId, SPREADSHEET_CELLS_ROUTES.read, decodeSpreadsheetCellValue, {
+              method: "POST",
+              body: parsed,
+            }),
+          );
+        },
+      }),
+      editSpreadsheetCell: scopedHandler(parseEditSpreadsheetCell, {
+        local: async (parsed) =>
+          editSpreadsheetCell(
+            await spreadsheetFilePath(parsed.file),
+            parsed.sheet,
+            parsed.row,
+            parsed.column,
+            parsed.input,
+          ),
+        remote: (parsed, serverId) => {
+          requireSpreadsheetCells(serverId);
+          return runCauseEffect(
+            remoteServers.request(serverId, SPREADSHEET_CELLS_ROUTES.edit, decodeVoid, {
+              method: "POST",
+              body: parsed,
+            }),
+          );
         },
       }),
     },

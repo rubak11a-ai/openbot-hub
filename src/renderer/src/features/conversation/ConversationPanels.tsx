@@ -1,8 +1,9 @@
-import { LOCAL_SERVER_ID, type ServerSummary } from "@openbot/contracts/ipc";
+import { LOCAL_SERVER_ID, type ServerSummary, type SpreadsheetFileTarget } from "@openbot/contracts/ipc";
 import { AGENT_MEMORY_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/agent-memory-limit-v1";
 import { AGENT_NOTIFICATION_LEVELS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-notification-levels-v1";
 import { BROWSER_PROFILES_CAPABILITY } from "@openbot/contracts/team-protocol/browser-profiles-v1";
 import { ROUTINE_RUN_COMMAND_CAPABILITY } from "@openbot/contracts/team-protocol/routine-run-command-v1";
+import { SPREADSHEET_CELLS_CAPABILITY } from "@openbot/contracts/team-protocol/spreadsheet-cells-v1";
 import { WORKSPACE_DIRECTORY_CAPABILITY } from "@openbot/contracts/team-protocol/workspace-directory-v1";
 import { classifyFailure } from "@openbot/telemetry";
 import { PanelResizer } from "@openbot/ui/components/PanelResizer";
@@ -26,6 +27,7 @@ import {
   SidePanelToggle,
 } from "@openbot/ui/features/conversation/SidePanel";
 import { SideQuestionPanel } from "@openbot/ui/features/conversation/SideQuestionPanel";
+import type { SpreadsheetCellEditing } from "@openbot/ui/features/conversation/SpreadsheetFilePreview";
 import { SubagentPanel } from "@openbot/ui/features/conversation/Subagents";
 import { ThreadsPane } from "@openbot/ui/features/conversation/threads/ThreadsPane";
 import { VoicePill } from "@openbot/ui/features/conversation/VoicePill";
@@ -237,6 +239,7 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
     closeBrowserTab,
     downloadSidebarFile,
     revealSidebarFile,
+    refreshSidebarFilePreview,
     conversationPanelElement,
     filePreviewOpen,
     openBrowserAddress,
@@ -1133,6 +1136,31 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
             const state = attachment ? attachmentDownloads.state(attachment.id) : undefined;
             return state?.phase === "downloading" ? state : undefined;
           };
+          const spreadsheetEditing = (): SpreadsheetCellEditing | undefined => {
+            const { readSpreadsheetCell, editSpreadsheetCell } = conversationRuntime(props).agent;
+            if (!readSpreadsheetCell || !editSpreadsheetCell) return undefined;
+            const server = props.server;
+            const local = !props.runtime && server?.kind === "local";
+            if (!local && !serverSupportsCapability(server, SPREADSHEET_CELLS_CAPABILITY)) return undefined;
+            const source = file().source;
+            const target: SpreadsheetFileTarget | null =
+              source.kind === "shared"
+                ? serverCanAdminister(server)
+                  ? { kind: "shared", path: source.path }
+                  : null
+                : source.kind === "workspace"
+                  ? { kind: "workspace", agentId: source.agentId, path: source.path }
+                  : null;
+            if (!target) return undefined;
+            const serverId = server?.id ?? LOCAL_SERVER_ID;
+            return {
+              read: (cell) => readSpreadsheetCell({ file: target, ...cell }, serverId),
+              save: async (cell, input) => {
+                await editSpreadsheetCell({ file: target, ...cell, input }, serverId);
+                refreshSidebarFilePreview({ afterEdit: true });
+              },
+            };
+          };
           return (
             <Loading>
               <FilePreviewPanel
@@ -1170,6 +1198,7 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
                 onDownload={downloadSidebarFile}
                 onReveal={props.runtime ? undefined : revealSidebarFile}
                 transfer={transfer()}
+                spreadsheetEditing={spreadsheetEditing()}
                 onClose={closeShownSidePanelFile}
               />
             </Loading>

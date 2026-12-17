@@ -114,6 +114,7 @@ import {
   decodeSaveAgentProfileResult,
   decodeSaveSkillSuggestionResult,
   decodeServerAuditLog,
+  decodeSpreadsheetCellValue,
   decodeT3CodeFoundFromMain,
   decodeTestCompanySignInResult,
   decodeVoiceAudioSetting,
@@ -1815,6 +1816,8 @@ const openbotApi: OpenBotDesktopApi = {
       releaseFilePreview: decodeVoid,
       addPreviewPage: decodeOptionalFilePreviewPageUrl,
       listWorkspaceDirectory: decodeWorkspaceDirectory,
+      readSpreadsheetCell: decodeSpreadsheetCellValue,
+      editSpreadsheetCell: decodeVoid,
     }),
     ...agentFoldersGroup,
     ...bridgeGroup(IPC_ENDPOINTS.channelFolders, {
