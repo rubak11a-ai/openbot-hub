@@ -151,6 +151,7 @@ interface AgentRoutinesSettingsProps {
   onSelectionRequestHandled?: ((nonce: number) => void) | undefined;
   onOpenRun?: ((messageId: string, routineId?: string) => void) | undefined;
   onOpenThread?: ((routineId: string) => Promise<boolean>) | undefined;
+  queuedRunNote?: ((run: RoutineRunFields) => string | null) | undefined;
   agentName?: string | undefined;
 }
 
@@ -1365,6 +1366,7 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
               <RoutineRunHistory
                 runs={runs()}
                 onOpenRun={props.onOpenRun ? requestOpenRun : undefined}
+                queuedRunNote={props.queuedRunNote}
                 activity={webhookActivity()}
                 deliveries={deliveryHistory()}
               />
