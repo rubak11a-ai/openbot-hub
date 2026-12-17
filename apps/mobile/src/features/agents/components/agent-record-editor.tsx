@@ -626,6 +626,7 @@ export function RoutineEditor({
           draft={scheduleDraft}
           disabled={disabled}
           header={triggerPicker}
+          timeZone={timezone}
           onChange={setSchedule}
           footer={
             routine ? (
