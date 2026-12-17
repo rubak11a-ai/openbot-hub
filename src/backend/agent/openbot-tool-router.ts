@@ -4728,6 +4728,7 @@ export class OpenBotToolRouter {
               own,
               statuses,
               target.backupModels,
+              !sameAgentModelChoice(after, current),
             );
       const image =
         avatarPath === undefined
