@@ -254,6 +254,7 @@ import type { BitwardenConnectorStatus, BitwardenHostConnectInput } from "./ipc-
 import type {
   BrowserBounds,
   BrowserControlState,
+  BrowserDialogAnswer,
   BrowserDisplayState,
   BrowserElementNote,
   BrowserElementNotesChange,
@@ -2182,6 +2183,7 @@ export const IPC_ENDPOINTS = {
       "browser:local-sign-in-finish",
     ),
     answerHttpSignIn: request<BrowserHttpSignInInput, void>()("browser:http-sign-in-answer"),
+    answerDialog: request<BrowserDialogAnswer, void>()("browser:answer-dialog"),
     changeElementNotes: request<BrowserElementNotesChange, void>()("browser:element-notes-change"),
     takeElementNotes: request<string, BrowserElementNote[]>()("browser:element-notes-take"),
   },
