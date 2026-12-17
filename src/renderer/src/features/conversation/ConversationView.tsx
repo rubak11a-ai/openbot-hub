@@ -56,7 +56,7 @@ export function ConversationView(props: ConversationProps) {
     voicePhase,
     voiceLevels,
     voiceElapsedSeconds,
-    stopVoiceRecording,
+    submitComposer,
     cancelVoiceRecording,
   } = scope;
   const { t } = useText();
@@ -180,7 +180,8 @@ export function ConversationView(props: ConversationProps) {
               levels={voiceLevels()}
               elapsedSeconds={voiceElapsedSeconds()}
               onCancel={cancelVoiceRecording}
-              onFinish={stopVoiceRecording}
+              // A pause sends here too: this is the main composer while the workspace is covered.
+              onFinish={submitComposer}
             />
           </Portal>
         </Show>
