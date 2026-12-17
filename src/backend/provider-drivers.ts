@@ -1700,7 +1700,7 @@ function customAgentChild(
     launchProcess: context.launchProcess,
     promptSuggestions: profileGeneration ? undefined : context.promptSuggestions,
     provider: "acp",
-    flavor: customAgentFlavor(config.command),
+    flavor: customAgentFlavor(config.command, config.args),
     label: config.name,
     allowNoModels: true,
     discoveryCwd: () => folder ?? discoveryFolder(config.id),
