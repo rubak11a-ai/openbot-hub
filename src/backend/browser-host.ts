@@ -4223,11 +4223,16 @@ export class BrowserHost {
           : contents && !contents.isDestroyed()
             ? contents.getURL()
             : "";
+      const tab =
+        details.webContentsId === undefined
+          ? undefined
+          : [...this.#tabs.values()].find((candidate) => candidate.contents.id === details.webContentsId);
       callback({
         requestHeaders: browserRequestHeaders(
           details.url,
           details.requestHeaders,
           hintRequests.requested(details.url, pageUrl),
+          tab?.environment.userAgent ?? null,
         ),
       });
     });
