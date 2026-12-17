@@ -80,7 +80,9 @@ import type { DeltaBuffer } from "./delta-buffer";
 import { type OpenBotStop, openBotStopNote, type StopNote } from "./developer-instructions";
 import type { FailureContext, FailureSignal } from "./failure-signal";
 import {
+  browserPageSummary,
   completedFormLine,
+  completedTakeoverStep,
   FINISH_CHECK_ABORT_POLL,
   FINISH_CHECK_CONTEXT_MESSAGES,
   FINISH_CHECK_DEADLINE_MS,
@@ -566,6 +568,7 @@ export class TurnLifecycle {
   readonly #quietChannelTurns = new Set<string>();
   readonly #quietEmptyAnswers = new Set<string>();
   readonly #heldNoAnswerNotices = new Map<string, HeldNoAnswerNotice>();
+  readonly #takeoverTurns = new Set<string>();
   readonly #quietEndTimers = new Map<string, NodeJS.Timeout>();
   readonly #quietStops = new Set<string>();
   readonly #skippedWelcomes = new Set<string>();
@@ -882,6 +885,7 @@ export class TurnLifecycle {
     this.#quietChannelTurns.clear();
     this.#quietEmptyAnswers.clear();
     this.#heldNoAnswerNotices.clear();
+    this.#takeoverTurns.clear();
     for (const timer of this.#quietEndTimers.values()) clearTimeout(timer);
     this.#quietEndTimers.clear();
     this.#quietStops.clear();
@@ -1289,6 +1293,7 @@ export class TurnLifecycle {
       continuations,
       ...(awaitsTeammate ? { awaitsTeammate } : {}),
       ...(this.#briefedThread(agentId, taskId, deliveries) ? { briefedThread: true } : {}),
+      ...([...requestTurnIds].some((id) => this.#takeoverTurns.has(id)) ? { takeoverFinished: true } : {}),
       ...(firstRequest && zone
         ? { clock: { now: new Date().toISOString(), requestedAt: firstRequest.createdAt, ...zone } }
         : {}),
@@ -3937,6 +3942,7 @@ export class TurnLifecycle {
           laneTaskId ?? (this.#laneForThread(agentId, threadId) === MESSAGING_LANE ? MESSAGING_LANE : null),
         );
         for (const id of requestTurnIds) this.#heldNoAnswerNotices.delete(id);
+        for (const id of requestTurnIds) this.#takeoverTurns.delete(id);
         if (
           outcome === "completed" &&
           heldNoAnswerNotice !== undefined &&
@@ -5140,12 +5146,23 @@ export class TurnLifecycle {
                 ? toolResultText(
                     item,
                     (text) => redactText(this.#hooks.redactMcp(text)),
-                    (text) => routineResultSummary(toolCallName(item), text),
+                    (text) =>
+                      routineResultSummary(toolCallName(item), text) ?? browserPageSummary(toolCallName(item), text),
                   )
                 : null,
               evidence: completed ? toolEvidence(item) : null,
             }),
       });
+      const outcome = completed ? this.#traces.toolOutcomes(turnId).get(item.id) : undefined;
+      if (
+        outcome !== undefined &&
+        completedTakeoverStep({
+          failed: failed || undefined,
+          tool: outcome.tool ?? undefined,
+          result: outcome.result ?? undefined,
+        })
+      )
+        this.#takeoverTurns.add(turnId);
     } else if (item.type === "agentMessage")
       this.#traces.observe(turnId, item.id, item.phase === "commentary" ? "reasoning" : "message", { completed });
   }
