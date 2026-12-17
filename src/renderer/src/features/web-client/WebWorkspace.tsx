@@ -330,6 +330,7 @@ import { serverAgentTemplatePublishCalls } from "../agent-templates/agent-templa
 import { createPublishAgent } from "../agent-templates/PublishAgent";
 import { conversationThreads } from "../agent-threads/conversation-threads";
 import { sidebarAgentThreads } from "../agent-threads/sidebar-agent-threads";
+import { ThreadDeleteConfirmation } from "../agent-threads/ThreadDeleteConfirmation";
 import {
   agentErrorDetails,
   claimErrorToast,
@@ -373,6 +374,7 @@ import { trackedMediaApproval } from "../conversation/credits-card-analytics";
 import { creditsHoldControls } from "../conversation/credits-hold-controls";
 import {
   type AgentLevelsSource,
+  createAgentChatAccess,
   createAgentMessageDeleteAccess,
   readerCanDeleteMessage,
 } from "../conversation/message-delete-access";
@@ -2328,6 +2330,13 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
         if (event.type === "agent-access-changed") listener();
       }),
   };
+  const canChatWithAgent = createAgentChatAccess({
+    ...hostAgentLevels,
+    levelsServerId: () =>
+      !canAdministerServer(workspace.state.host?.role) && workspace.state.capabilities.includes(AGENT_ACCESS_CAPABILITY)
+        ? (server()?.id ?? null)
+        : null,
+  });
   const messageDeleteSupported = () => workspace.state.capabilities.includes(MESSAGE_DELETE_CAPABILITY);
   const deletesAnyAgentMessage = createAgentMessageDeleteAccess({
     deletesAny: () => canAdministerServer(workspace.state.host?.role),
@@ -3128,7 +3137,12 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     const root = untrack(() =>
       createRoot((dispose) => ({
         dispose,
-        threads: createWebAgentThreads({ workspace, hostId, request: () => hostRequest(hostId) }),
+        threads: createWebAgentThreads({
+          workspace,
+          hostId,
+          canChat: canChatWithAgent,
+          request: () => hostRequest(hostId),
+        }),
       })),
     );
     onCleanup(root.dispose);
@@ -3577,6 +3591,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   const workspaceView = () => (
     <ConversationControllerProvider controller={controller}>
       <ChannelsControllerProvider controller={channels}>
+        <Show when={agentThreads()}>{(current) => <ThreadDeleteConfirmation tabs={current().tabs} />}</Show>
         <Show
           when={!workspace.state.otherTab}
           fallback={
@@ -4634,6 +4649,16 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         return true;
                       }}
                       taskReadHandler={agentThreads()?.tasks.taskReadHandler}
+                      canChangeThread={canChatWithAgent}
+                      hiddenThreads={agentThreads()?.tabs.hidden()}
+                      threadActions={
+                        agentThreads()?.tasks.safeActions()
+                          ? {
+                              archive: (task) => void agentThreads()?.tabs.archive(task.agentId, task.id),
+                              remove: (task) => void agentThreads()?.tabs.remove(task.agentId, task.id),
+                            }
+                          : undefined
+                      }
                       waitsForAnswer={(task) =>
                         workspace.state.prompts.some(
                           (prompt) => prompt.agentId === task.agentId && prompt.threadId === task.threadId,

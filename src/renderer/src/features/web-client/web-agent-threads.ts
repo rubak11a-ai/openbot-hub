@@ -2,6 +2,7 @@ import { FEEDBACK_CHECK_CAPABILITY } from "@openbot/contracts/feedback";
 import type { ConversationMessage, ConversationSnapshot } from "@openbot/contracts/ipc";
 import { guardedDecoder } from "@openbot/contracts/ipc-decoding";
 import { AGENT_ARCHIVED_THREADS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-archived-threads-v1";
+import { AGENT_IDLE_THREAD_ACTIONS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-idle-thread-actions-v1";
 import { AGENT_QUEUE_TASK_CAPABILITY } from "@openbot/contracts/team-protocol/agent-queue-task-v1";
 import { AGENT_TASKS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-tasks-v1";
 import {
@@ -30,9 +31,10 @@ import { MESSAGE_PINS_CAPABILITY } from "@openbot/contracts/team-protocol/messag
 import { runTeamEffect } from "@openbot/team-client";
 import {
   agentTaskControl,
+  archiveIdleAgentThread,
   branchAgentThread,
   cancelQueuedMessage,
-  deleteAgentThread,
+  deleteIdleAgentThread,
   listAgentTasks,
   listAgentThreadBranches,
   listArchivedAgentTasks,
@@ -135,10 +137,10 @@ function webAgentTasksPort(
     startTask: (input) => run((host) => startAgentTask(host, input)),
     sendToTask: (input) => run((host) => sendAgentTaskMessage(host, input)),
     stopTask: (input) => run((host) => agentTaskControl(host, "stop", input)),
-    closeTask: (input) => run((host) => agentTaskControl(host, "close", input)),
+    archiveIdleTask: (input) => run((host) => archiveIdleAgentThread(host, input)),
     reopenTask: (input) => run((host) => agentTaskControl(host, "reopen", input)),
     renameTask: (input) => run((host) => renameAgentThread(host, input)),
-    deleteTask: (input) => run((host) => deleteAgentThread(host, input)),
+    deleteIdleTask: (input) => run((host) => deleteIdleAgentThread(host, input)),
     markTaskRead: (input) => run((host) => markAgentThreadRead(host, input)),
     branchTask: (input) => run((host) => branchAgentThread(host, input)),
     runQueuedMessageAsTask: (input) => run((host) => runQueuedMessageAsAgentTask(host, input)),
@@ -149,6 +151,7 @@ function webAgentTasksPort(
 }
 
 export function createWebAgentThreads(options: {
+  canChat: (agentId: string) => boolean;
   workspace: Pick<WebWorkspace, "state" | "onHostEvent" | "onHostResync">;
   hostId: string;
   request: () => TeamApiRequest;
@@ -161,11 +164,13 @@ export function createWebAgentThreads(options: {
     workspace.state.capabilities.includes(FEEDBACK_CHECK_CAPABILITY),
   );
   const tasks = createAgentTasks({
+    canChat: options.canChat,
     port: () => port,
     activeAgentId: () => workspace.state.selectedId ?? undefined,
     queuedMessageMovable: () => workspace.state.capabilities.includes(AGENT_QUEUE_TASK_CAPABILITY),
     available: () => workspace.state.capabilities.includes(AGENT_TASKS_CAPABILITY),
     editable: () => workspace.state.capabilities.includes(AGENT_THREADS_CAPABILITY),
+    safeActions: () => workspace.state.capabilities.includes(AGENT_IDLE_THREAD_ACTIONS_CAPABILITY),
     readable: () => workspace.state.capabilities.includes(AGENT_THREAD_READS_CAPABILITY),
     branchable,
     filesAccepted: () => workspace.state.capabilities.includes(AGENT_THREAD_FILES_CAPABILITY),

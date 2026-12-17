@@ -864,6 +864,7 @@ export interface MobileWorkspaceContextValue {
   canUseAttentionQueue: (serverId: string) => boolean;
   canRunQueuedMessageAsTask: (serverId: string) => boolean;
   canEditThreads: (serverId: string) => boolean;
+  canManageIdleThreads: (serverId: string) => boolean;
   canReadThreads: (serverId: string) => boolean;
   canReadThreadUnread: (serverId: string) => boolean;
   canAttachThreadFiles: (serverId: string) => boolean;
@@ -923,6 +924,8 @@ export interface MobileWorkspaceContextValue {
     serverId: string,
   ) => Promise<QueuedMessageReceipt>;
   controlAgentTask: (action: "stop" | "close" | "reopen", input: AgentTaskInput, serverId: string) => Promise<void>;
+  archiveIdleThread: (input: AgentTaskInput, serverId: string) => Promise<void>;
+  deleteIdleThread: (input: AgentTaskInput & { closedAt: string | null }, serverId: string) => Promise<void>;
   renameAgentThread: (input: AgentTaskInput & { title: string }, serverId: string) => Promise<void>;
   deleteAgentThread: (input: AgentTaskInput, serverId: string) => Promise<void>;
   branchAgentThread: (input: BranchAgentTaskInput, serverId: string) => Promise<AgentTask>;
@@ -1020,6 +1023,7 @@ export type MobileWorkspaceCapabilityCheck =
   | "canUseAttentionQueue"
   | "canRunQueuedMessageAsTask"
   | "canEditThreads"
+  | "canManageIdleThreads"
   | "canReadThreads"
   | "canReadThreadUnread"
   | "canAttachThreadFiles"

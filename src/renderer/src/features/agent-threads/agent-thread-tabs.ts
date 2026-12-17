@@ -39,6 +39,14 @@ export function createAgentThreadTabs(options: AgentThreadTabsOptions) {
   const [reopening, setReopening] = createSignal<ReadonlyMap<string, string>>(new Map());
   const seen = new Set<string>();
   const [messageFocus, setMessageFocus] = createSignal<ThreadMessageFocus | null>(null);
+  let deleteRequest = 0;
+  const [deleteTarget, setDeleteTarget] = createSignal<{
+    closedAt: string | null;
+    agentId: string;
+    id: string;
+    title: string;
+    server: string;
+  } | null>(null);
   const sessionStart = new Date().toISOString();
 
   const storedTabs = (agentId: string): AgentThreadTabs => tabsByServer()[serverId()]?.[agentId] ?? NO_TABS;
@@ -274,6 +282,30 @@ export function createAgentThreadTabs(options: AgentThreadTabsOptions) {
     });
   }
 
+  async function requestRemove(agentId: string, id: string): Promise<void> {
+    if (deleteTarget() || !tasks.canChat(agentId)) return;
+    const request = ++deleteRequest;
+    const server = serverId();
+    if (!task(agentId, id)) await tasks.loadTasks(agentId);
+    if (request !== deleteRequest || deleteTarget() || !scopeIsCurrent() || serverId() !== server) return;
+    const entry = task(agentId, id);
+    if (entry && !hidden().has(id))
+      setDeleteTarget({ agentId, id, title: entry.title, server, closedAt: entry.closedAt });
+  }
+
+  async function confirmRemove(): Promise<void> {
+    const target = deleteTarget();
+    setDeleteTarget(null);
+    if (
+      !target ||
+      target.server !== serverId() ||
+      !tasks.canChat(target.agentId) ||
+      task(target.agentId, target.id)?.closedAt !== target.closedAt
+    )
+      return;
+    await remove(target.agentId, target.id);
+  }
+
   async function remove(agentId: string, id: string): Promise<void> {
     const entry = task(agentId, id);
     if (!entry || hidden().has(id)) return;
@@ -304,11 +336,13 @@ export function createAgentThreadTabs(options: AgentThreadTabsOptions) {
       });
     }
 
-    if (restore && !(await tasks.closeTask(agentId, id, server))) {
+    const closedAt = entry.closedAt ?? (await tasks.closeTask(agentId, id, server))?.closedAt;
+    if (!closedAt) {
       if (scopeIsCurrent()) showTab();
       return;
     }
     const pending: PendingThreadDelete = {
+      closedAt,
       serverId: server,
       agentId,
       threadId: id,
@@ -339,9 +373,12 @@ export function createAgentThreadTabs(options: AgentThreadTabsOptions) {
     }
     async function commit(): Promise<void> {
       if (!settle()) return;
-      const deleted = await tasks.deleteTask(agentId, id, server);
+      const deleted = await tasks.deleteTask(agentId, id, pending.closedAt, server);
       if (deleted || scopeIsCurrent()) takePendingThreadDelete(pending);
-      if (!deleted && scopeIsCurrent()) setHiddenThread(id, false);
+      if (!deleted && scopeIsCurrent()) {
+        if (restore && task(agentId, id)?.closedAt === pending.closedAt) await reopenThread(agentId, id, server);
+        if (scopeIsCurrent()) showTab();
+      }
     }
     pendingDeletes.set(id, () => void commit());
     const { t } = currentText();
@@ -360,10 +397,13 @@ export function createAgentThreadTabs(options: AgentThreadTabsOptions) {
       if (scopeIsCurrent()) setHiddenThread(entry.threadId, false);
       return;
     }
-    const deleted = await tasks.deleteTask(entry.agentId, entry.threadId, entry.serverId);
+    const deleted = await tasks.deleteTask(entry.agentId, entry.threadId, entry.closedAt, entry.serverId);
     if (deleted) return;
-    if (scopeIsCurrent()) setHiddenThread(entry.threadId, false);
-    else addPendingThreadDelete(entry);
+    if (scopeIsCurrent()) {
+      if (entry.restore && task(entry.agentId, entry.threadId)?.closedAt === entry.closedAt)
+        await reopenThread(entry.agentId, entry.threadId, entry.serverId);
+      if (scopeIsCurrent()) setHiddenThread(entry.threadId, false);
+    } else addPendingThreadDelete(entry);
   }
 
   createEffect(
@@ -558,7 +598,10 @@ export function createAgentThreadTabs(options: AgentThreadTabsOptions) {
     archive,
     restore,
     rename,
-    remove,
+    remove: requestRemove,
+    deleteTarget,
+    cancelRemove: () => setDeleteTarget(null),
+    confirmRemove,
     send,
     sendDraft,
     runQueuedMessage,
