@@ -2,7 +2,18 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/agent";
 
 export const messages = {
+  "status.agent.mcpSignInPage": "{name} 要求你在 `{address}` 上登录。[登录]({url})，然后选择“继续操作”。",
+  "status.agent.mcpSignInPageDoneDetail": "助手会再次尝试该请求。",
+  "status.agent.mcpSignInPageDecline": "不登录",
+  "status.agent.mcpSignInPageDeclineDetail": "请求将停止。",
   "status.agent.mcpToolApproval": "使用 {app} 应用：{tool}",
+  "status.agent.elicitationMoreOptions": "更多选项：{options}。要选择其中一个，请将其作为你的回答输入。",
+  "status.agent.planApprovalHeader": "计划审批",
+  "status.agent.planApprovalEmpty": "助手没有写计划。",
+  "status.agent.planApprovalDetail": "批准该计划，让助手开始执行。如需修改，请写出要改的内容。",
+  "status.agent.planApproveDetail": "助手将开始执行该计划。",
+  "status.agent.planStop": "停止规划",
+  "status.agent.planStopDetail": "计划模式将关闭，助手会等待你的下一条消息。",
   "status.agent.claudeWriteOutside": "写入 {path}，它位于助手的工作区、共享文件夹和临时文件夹之外。",
   "status.agent.contextCleared": "上下文已清除。新的聊天从这里开始。",
   "status.agent.instructionsChanged": "更新了它的指令",
@@ -33,6 +44,10 @@ export const messages = {
   "status.agent.creditImageApproval": "使用 {model} 生成一张图片。将花费 {credits} 积分。",
   "status.agent.creditVideoApproval": "使用 {model} 生成一段视频。将花费 {credits} 积分。",
   "status.agent.creditMediaChannel": "结果会显示在频道 {channel} 中，此服务器上阅读该频道的每位成员都能看到。",
+  "status.agent.creditVideoLateShown": "你启动的视频已完成，并显示在对话中。",
+  "status.agent.creditImageLateShown": "你启动的图片已完成，并显示在对话中。",
+  "status.agent.creditMediaLateFile": "其文件为 {file}",
+  "status.agent.creditMediaLateFailed": "你启动的视频或图片未能生成。{reason}",
   "status.agent.creditsHoldBalance": "这将使用 {credits} 积分，当前余额为 {balance} 积分。",
   "status.agent.creditsHoldAgentsOff": "此服务器上的助手无法使用积分。",
   "status.agent.screenCapturePermissionNext": "之后 macOS 可能会请你允许 OpenBot 进行屏幕录制。",
@@ -48,6 +63,17 @@ export const messages = {
   "status.agent.sendIdea": "这会成为一个公开的 GitHub issue。不会显示你的名字。",
   "status.agent.feedbackRecentErrors": "聊天中的最近错误：",
   "status.agent.feedbackSameAs": "添加到 issue #{issue}",
+  "status.agent.feedbackError": "OpenBot 支持团队就 issue #{issue} 提问：你看到了什么错误？在这里回复即可补充详情。",
+  "status.agent.feedbackFrequency":
+    "OpenBot 支持团队就 issue #{issue} 提问：这个问题多久出现一次？在这里回复即可补充详情。",
+  "status.agent.feedbackRecovery":
+    "OpenBot 支持团队就 issue #{issue} 提问：你尝试继续时发生了什么？在这里回复即可补充详情。",
+  "status.agent.feedbackRegression":
+    "OpenBot 支持团队就 issue #{issue} 提问：最后一次正常工作是在哪个版本？在这里回复即可补充详情。",
+  "status.agent.feedbackSteps":
+    "OpenBot 支持团队就 issue #{issue} 提问：出现问题前你刚刚做了什么？在这里回复即可补充详情。",
+  "status.agent.feedbackSurface":
+    "OpenBot 支持团队就 issue #{issue} 提问：这个问题发生在桌面应用、网页版还是你的手机上？在这里回复即可补充详情。",
   "status.agent.feedbackSent": "已发送给 OpenBot 团队：{title}",
   "status.agent.feedbackWithdrawn": "已从 GitHub 删除：{title}",
   "status.agent.feedbackWithdrawCommand": "从 GitHub 删除报告 #{issue}",
@@ -68,10 +94,12 @@ export const messages = {
   "status.agent.browserProfileOwn": "为 {agents} 各自提供专用的浏览器配置文件。它们打开的标签页会关闭。",
   "status.agent.addFolders": "允许 {agent} 更改 {folders} 中的文件。",
   "status.agent.newAgentFolders": "创建代理 {agent}，并允许它更改 {folders} 中的文件。",
+  "status.agent.feedbackPreparing": "正在准备你的反馈…",
   "status.agent.feedbackSending": "正在将你的反馈发送给 OpenBot 团队…",
   "status.agent.workflowDelete": "删除工作流 {title} 及其运行记录和版本。其未完成的步骤会停止。",
   "status.agent.deleteAgents": "删除 {agents} 及其聊天和文件。此操作无法撤销。",
   "status.agent.vaultCardFillFrames": "卡片字段位于来自 {origins} 的框架中。",
+  "status.agent.linkCardFill": "在 {site} 上填入一次性 Link 卡 {card}。你已在 Link 中批准向 {merchant} 付款。",
   "status.agent.nearSignatureReceived": "OpenBot 已收到签名。你可以关闭此标签页。",
   "status.agent.nearSignatureUnknown": "OpenBot 没有在等待此签名。请在 OpenBot 中重新开始。",
   "status.agent.nearPayment": "为 {domain} 从加密钱包向 {recipient} 支付 {amount} {symbol}：{reason}",
@@ -207,4 +235,7 @@ export const messages = {
   "status.agent.gmailSend.cancel": "不发送",
   "status.agent.gmailSend.sendAlways": "发送，不再询问",
   "status.agent.gmailSend.automaticTitle": "正在发送此邮件",
+  "status.agent.importedChatTitle": "导入的对话",
+  "status.agent.takeoverLateCompleted": "我已完成标签页 {tabId} 中的浏览器接管。请重新获取快照并继续。",
+  "status.agent.takeoverLateCancelled": "我已取消标签页 {tabId} 中的浏览器接管。在我提出之前，不要再次尝试。",
 } as const satisfies PartialTranslation<typeof source>;
