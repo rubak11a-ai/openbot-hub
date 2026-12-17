@@ -33,6 +33,7 @@ import {
   isConversationMessageSender,
   isMessageReaction,
   QUEUE_STEER_FALLBACKS,
+  REACTION_ANSWER_ITEM_TYPE,
 } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isNumber, isOneOf, isString } from "@openbot/contracts/runtime-values";
 import { QueueEditRejectedError } from "@openbot/contracts/team-protocol/queue-edit-v1";
@@ -122,6 +123,7 @@ interface StoredMessage {
   expectsReply?: false;
   welcome?: true;
   agentSetup?: true;
+  reactionAnswer?: true;
   createdAt: string;
 }
 
@@ -293,6 +295,7 @@ interface EnqueueInput {
   expectsReply?: boolean | undefined;
   welcome?: boolean;
   agentSetup?: boolean;
+  reactionAnswer?: boolean;
   draftIds?: string[];
   voiceRecordingDraftId?: string;
   sourcePaths?: string[];
@@ -877,6 +880,7 @@ export class MailboxStore {
         ...(input.expectsReply === false ? { expectsReply: false as const } : {}),
         ...(input.welcome ? { welcome: true as const } : {}),
         ...(input.agentSetup ? { agentSetup: true as const } : {}),
+        ...(input.reactionAnswer ? { reactionAnswer: true as const } : {}),
         createdAt,
       };
       const deliveries = recipients.map<StoredDelivery>((recipientAgentId) => ({
@@ -1252,6 +1256,10 @@ export class MailboxStore {
 
   isAgentSetupDelivery(deliveryId: string): boolean {
     return this.#messageOfDelivery(deliveryId)?.agentSetup === true;
+  }
+
+  isReactionAnswerDelivery(deliveryId: string): boolean {
+    return this.#messageOfDelivery(deliveryId)?.reactionAnswer === true;
   }
 
   #messageOfDelivery(deliveryId: string): StoredMessage | undefined {
@@ -2152,7 +2160,9 @@ export class MailboxStore {
                 ? "routine"
                 : message.welcome
                   ? AGENT_WELCOME_ITEM_TYPE
-                  : undefined,
+                  : message.reactionAnswer
+                    ? REACTION_ANSWER_ITEM_TYPE
+                    : undefined,
         });
       }
     }
@@ -3644,6 +3654,7 @@ export class MailboxStore {
                 return attachment ? { attachmentId: attachment.id, name: attachment.name } : null;
               });
               message.attachments = replacementAttachments;
+              delete message.reactionAnswer;
               this.#keptMessageFiles = undefined;
               if (message.sender.kind === "user") setSenderMember(message, sender);
               if (editId) {
@@ -3675,6 +3686,7 @@ export class MailboxStore {
           const error = updated.failure.cause;
           message.text = previous.text;
           message.attachments = previous.attachments;
+          if (previous.reactionAnswer) message.reactionAnswer = true;
           this.#keptMessageFiles = undefined;
           setSenderMember(message, previous.senderMember);
           if (editId) {
@@ -5243,6 +5255,7 @@ function isStoredMessage(value: unknown): value is StoredMessage {
     (value.expectsReply === undefined || value.expectsReply === false) &&
     (value.welcome === undefined || value.welcome === true) &&
     (value.agentSetup === undefined || value.agentSetup === true) &&
+    (value.reactionAnswer === undefined || value.reactionAnswer === true) &&
     isString(value.createdAt)
   );
 }
