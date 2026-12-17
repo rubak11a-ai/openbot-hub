@@ -43,7 +43,12 @@ import type { AgentClient, AgentProvider } from "../agent-client";
 import type { AgentStore } from "../agent-store";
 import type { BrowserOperationError } from "../browser-effects";
 import type { BrowserDynamicToolHooks } from "../browser-tool-actions";
-import { newAssistantMessage, normalizeCompletionStatus } from "../conversation-snapshots";
+import {
+  isOpenBotNote,
+  newAssistantMessage,
+  normalizeCompletionStatus,
+  openBotNoteClientId,
+} from "../conversation-snapshots";
 import { causeHelpers, reportOriginalFailure } from "../effect-boundary";
 import {
   AUTO_RESULT_KEY_PREFIX,
@@ -77,7 +82,7 @@ import { type ContextCompaction, compactsOnRequest } from "./context-compaction"
 import type { ConversationRuntime } from "./conversation-runtime";
 import { HANDOFF_START } from "./delivery-content";
 import type { DeltaBuffer } from "./delta-buffer";
-import { type OpenBotStop, openBotStopNote, type StopNote } from "./developer-instructions";
+import { CODEX_APP_ACCESS_NOTE, type OpenBotStop, openBotStopNote, type StopNote } from "./developer-instructions";
 import type { FailureContext, FailureSignal } from "./failure-signal";
 import {
   completedFormLine,
@@ -493,6 +498,7 @@ interface RunningTurn {
   reports: Map<string, string>;
   continues: readonly string[];
   taskReports: Map<string, string[]>;
+  appAccessNoted: boolean;
 }
 
 export class TurnLifecycle {
@@ -1424,6 +1430,29 @@ export class TurnLifecycle {
     );
   }
 
+  readonly #noteAppAccess = Effect.fn("TurnLifecycle.noteAppAccess")(function* (
+    this: TurnLifecycle,
+    client: AgentClient,
+    threadId: string,
+    turnId: string,
+  ) {
+    const running = this.#runningTurns.get(turnId);
+    if (!running || running.appAccessNoted) return;
+    running.appAccessNoted = true;
+    yield* client
+      .request(
+        "turn/steer",
+        {
+          threadId,
+          expectedTurnId: turnId,
+          clientUserMessageId: openBotNoteClientId(),
+          input: [{ type: "text", text: CODEX_APP_ACCESS_NOTE }],
+        },
+        decodeRecordResponse,
+      )
+      .pipe(Effect.ignore, Effect.forkIn(this.#scope, { startImmediately: true }));
+  });
+
   #clearCompactionDeadline(threadId: string): void {
     const timer = this.#compactionDeadlines.get(threadId);
     if (timer) clearTimeout(timer);
@@ -2189,6 +2218,7 @@ export class TurnLifecycle {
           continues:
             unprompted && isRecord(params) && Array.isArray(params.continues) ? params.continues.filter(isString) : [],
           taskReports: unprompted ? startedTaskReports(params) : new Map(),
+          appAccessNoted: false,
         });
         this.#traces.begin(turnId, new Date().toISOString(), source.provider);
         const publicThreadId = this.#conversation.publicThreadId(agentId, threadId);
@@ -2255,8 +2285,10 @@ export class TurnLifecycle {
         );
         if (notification.method === "item/completed" && source.provider === "codex" && codexAppNeedsAutoReview(item)) {
           const agent = this.#store.get(agentId);
-          if (agent && codexSandboxMode(agent) === "danger-full-access")
+          if (agent && codexSandboxMode(agent) === "danger-full-access") {
             this.#hooks.emitError("mcp_app_auto_review", sourceText("error.backend.mcpAppAutoReview"), agentId);
+            yield* this.#noteAppAccess(source, threadId, turnId);
+          }
         }
         const itemId = getString(item, "id");
         if (itemId) this.#itemTurns.set(itemId, turnId);
@@ -4843,6 +4875,7 @@ export class TurnLifecycle {
     item: ThreadItem,
     completed: boolean,
   ) {
+    if (isOpenBotNote(item)) return;
     if (isString(item.id)) this.#lastTurnItems.set(turnId, item.id);
     if (item.type === "userMessage") this.#retriedAnswers.delete(turnId);
     const usage = completed ? toolUsage(item) : null;
