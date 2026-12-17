@@ -234,6 +234,7 @@ export interface LateAnswerTarget {
 export interface SurfacedUiBlock {
   blockId: string;
   spec: UiBlockSpec;
+  note?: string;
   apiKey?: { name: string; vault?: boolean };
   vault?: { kind: UiVaultRequestKind };
   confirmed?: {
@@ -1181,8 +1182,14 @@ export class AttentionRegistry {
                 : pending.uiBlock
                   ? uiBlockPromptResult(
                       uiBlockResponse
-                        ? { status: "answered", blockId: pending.uiBlock.blockId, response: uiBlockResponse, preview }
-                        : { status: "skipped", blockId: pending.uiBlock.blockId },
+                        ? {
+                            status: "answered",
+                            blockId: pending.uiBlock.blockId,
+                            response: uiBlockResponse,
+                            preview,
+                            note: pending.uiBlock.note,
+                          }
+                        : { status: "skipped", blockId: pending.uiBlock.blockId, note: pending.uiBlock.note },
                     )
                   : pending.responseKind === "dynamic-tool"
                     ? dynamicPromptResult(pending.questions, answers)
@@ -3056,7 +3063,12 @@ export class AttentionRegistry {
     this.#closePrompt(
       requestId,
       pending,
-      userMessagePromptResult(pending.responseKind, pending.uiBlock?.blockId, pending.client.userInputNote),
+      userMessagePromptResult(
+        pending.responseKind,
+        pending.uiBlock?.blockId,
+        pending.client.userInputNote,
+        pending.uiBlock?.note,
+      ),
       { status: "cancelled" },
       uiBlockState,
     );
@@ -3208,7 +3220,7 @@ export class AttentionRegistry {
           pending.id,
           pending.uiBlock?.apiKey
             ? apiKeyWaitingResult(pending.uiBlock.blockId)
-            : detachedPromptResult(pending.responseKind, note),
+            : detachedPromptResult(pending.responseKind, note, pending.uiBlock?.note),
         );
       } catch (error) {
         logger.warn("Unable to answer a detached prompt", { error: toLogValue(error) });
@@ -3223,7 +3235,7 @@ export class AttentionRegistry {
       requestId,
       pending,
       pending.uiBlock
-        ? uiBlockPromptResult({ status: "expired", blockId: pending.uiBlock.blockId })
+        ? uiBlockPromptResult({ status: "expired", blockId: pending.uiBlock.blockId, note: pending.uiBlock.note })
         : expiredPromptResult(pending.responseKind),
       { status: "expired" },
       { status: "expired" },
